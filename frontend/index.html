@@ -8,13 +8,13 @@
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
     h1 { margin: 6px 0 12px; font-size: 1.4rem; }
-    .card { background: #1e293b; border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    .card { background: #1e293b; border-radius: 14px; padding: 12px; width: 100%; max-width: 430px; margin: 0 auto; box-shadow: 0 10px 25px rgba(0,0,0,0.4); display: flex; flex-direction: column; align-items: center; }
     input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; }
     button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; }
     .btn-prim { background: #10b981; color: #064e3b; }
     .btn-sec { background: #3b82f6; color: #fff; }
     .btn-wa { background: #22c55e; color: #fff; }
-    .tablero { display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); width: min(94vw, 400px); height: min(94vw, 400px); background: #fff; border: 3px solid #334155; border-radius: 8px; overflow: hidden; margin: 10px auto; }
+    .tablero { display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); width: 100%; max-width: 390px; aspect-ratio: 1 / 1; background: #fff; border: 3px solid #334155; border-radius: 8px; overflow: hidden; margin: 10px auto; }
     .celda { border: 1px solid #cbd5e1; position: relative; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1px; }
     .rojo-bg { background: #ef4444; } .verde-bg { background: #22c55e; } .amarillo-bg { background: #eab308; } .azul-bg { background: #3b82f6; }
     .segura { background: #e2e8f0; }
@@ -23,10 +23,10 @@
     .f-rojo { background: #b91c1c; } .f-verde { background: #15803d; } .f-amarillo { background: #a16207; } .f-azul { background: #1d4ed8; }
     .movible { transform: scale(1.28); outline: 3px solid #000; cursor: pointer; animation: pulso 0.8s infinite; z-index: 5; }
     @keyframes pulso { 0%,100% { transform: scale(1.2); } 50% { transform: scale(1.4); } }
-    .barra-info { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 10px; border-radius: 10px; margin-bottom: 8px; }
+    .barra-info { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 10px; border-radius: 10px; margin-bottom: 8px; }
     .dado-box { font-size: 1.5rem; font-weight: 900; background: #f8fafc; color: #0f172a; width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
     .oculto { display: none; }
-    .jugadores-lista { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+    .jugadores-lista { width: 100%; display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
     .pill { padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: 700; color: #fff; }
   </style>
 </head>
