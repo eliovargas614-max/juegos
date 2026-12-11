@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>India Online (Ludo)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+    h1 { margin: 6px 0 12px; font-size: 1.4rem; }
+    .card { background: #1e293b; border-radius: 14px; padding: 16px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; }
+    button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; }
+    .btn-prim { background: #10b981; color: #064e3b; }
+    .btn-sec { background: #3b82f6; color: #fff; }
+    .btn-wa { background: #22c55e; color: #fff; }
+    .tablero { display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); width: min(94vw, 400px); height: min(94vw, 400px); background: #fff; border: 3px solid #334155; border-radius: 8px; overflow: hidden; margin: 10px auto; }
+    .celda { border: 1px solid #cbd5e1; position: relative; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1px; }
+    .rojo-bg { background: #ef4444; } .verde-bg { background: #22c55e; } .amarillo-bg { background: #eab308; } .azul-bg { background: #3b82f6; }
+    .segura { background: #e2e8f0; }
+    .meta { background: conic-gradient(#22c55e 0deg 90deg, #eab308 90deg 180deg, #3b82f6 180deg 270deg, #ef4444 270deg 360deg); }
+    .ficha { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.6); transition: transform 0.15s; z-index: 2; }
+    .f-rojo { background: #b91c1c; } .f-verde { background: #15803d; } .f-amarillo { background: #a16207; } .f-azul { background: #1d4ed8; }
+    .movible { transform: scale(1.28); outline: 3px solid #000; cursor: pointer; animation: pulso 0.8s infinite; z-index: 5; }
+    @keyframes pulso { 0%,100% { transform: scale(1.2); } 50% { transform: scale(1.4); } }
+    .barra-info { display: flex; justify-content: space-between; align-items: center; background: #0f172a; padding: 10px; border-radius: 10px; margin-bottom: 8px; }
+    .dado-box { font-size: 1.5rem; font-weight: 900; background: #f8fafc; color: #0f172a; width: 46px; height: 46px; border-radius: 10px; display: flex; align-items: center; justify-content: center; }
+    .oculto { display: none; }
+    .jugadores-lista { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
+    .pill { padding: 4px 10px; border-radius: 99px; font-size: 0.8rem; font-weight: 700; color: #fff; }
+  </style>
+</head>
+<body>
+  <h1>🎲 India Online (Ludo)</h1>
+
+  <div id="vista-inicio" class="card">
+    <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
+    <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <hr style="border-color:#334155;margin:14px 0;">
+    <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
+    <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
+  </div>
+
+  <div id="vista-sala" class="card oculto">
+    <div class="barra-info">
+      <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;"></strong></div>
+      <button class="btn-wa" style="width:auto;padding:6px 12px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar WhatsApp</button>
+    </div>
+    <div id="lista-jugadores" class="jugadores-lista"></div>
+    <button id="btn-iniciar" class="btn-prim oculto" onclick="socket.emit('iniciar_partida')">▶️ Iniciar Partida</button>
+    <div id="msg-estado" style="text-align:center;font-weight:600;color:#fbbf24;margin:6px 0;"></div>
+
+    <div id="tablero" class="tablero"></div>
+
+    <div id="panel-dado" class="barra-info oculto">
+      <div class="dado-box" id="lbl-dado">-</div>
+      <button id="btn-dado" class="btn-prim" style="width:auto;padding:10px 22px;margin:0;" onclick="socket.emit('tirar_dado')">🎲 Tirar Dado</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let miId = null;
+    let estado = null;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('sala')) document.getElementById('inp-codigo').value = params.get('sala').toUpperCase();
+
+    const CAMINO = [
+      [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+      [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+      [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+      [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+    ];
+    const RECTA_FINAL = {
+      rojo: [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+      verde: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+      amarillo: [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+      azul: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
+    };
+    const BASE_POS = {
+      rojo: [[2,2],[2,3],[3,2],[3,3]],
+      verde: [[2,11],[2,12],[3,11],[3,12]],
+      amarillo: [[11,11],[11,12],[12,11],[12,12]],
+      azul: [[11,2],[11,3],[12,2],[12,3]]
+    };
+    const OFFSET = { rojo: 0, verde: 13, amarillo: 26, azul: 39 };
+    const SEGURAS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+
+    function crearTablero() {
+      const t = document.getElementById('tablero');
+      t.innerHTML = '';
+      for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 15; c++) {
+          const d = document.createElement('div');
+          d.className = 'celda';
+          d.id = `c-${r}-${c}`;
+          if (r < 6 && c < 6) d.classList.add('rojo-bg');
+          else if (r < 6 && c > 8) d.classList.add('verde-bg');
+          else if (r > 8 && c > 8) d.classList.add('amarillo-bg');
+          else if (r > 8 && c < 6) d.classList.add('azul-bg');
+          else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) d.classList.add('meta');
+          else if (r === 7 && c >= 1 && c <= 5) d.classList.add('rojo-bg');
+          else if (c === 7 && r >= 1 && r <= 5) d.classList.add('verde-bg');
+          else if (r === 7 && c >= 9 && c <= 13) d.classList.add('amarillo-bg');
+          else if (c === 7 && r >= 9 && r <= 13) d.classList.add('azul-bg');
+          t.appendChild(d);
+        }
+      }
+      CAMINO.forEach(([r, c], idx) => {
+        if (SEGURAS.has(idx)) document.getElementById(`c-${r}-${c}`).classList.add('segura');
+      });
+    }
+
+    function coordsFicha(color, progreso, idx) {
+      if (progreso === -1) return BASE_POS[color][idx];
+      if (progreso <= 50) return CAMINO[(OFFSET[color] + progreso) % 52];
+      return RECTA_FINAL[color][progreso - 51];
+    }
+
+    function renderizar() {
+      crearTablero();
+      document.getElementById('lbl-codigo').textContent = estado.codigo;
+      document.getElementById('msg-estado').textContent = estado.mensaje;
+      document.getElementById('lbl-dado').textContent = estado.dado || '🎲';
+
+      const coloresHex = { rojo: '#ef4444', verde: '#22c55e', amarillo: '#eab308', azul: '#3b82f6' };
+      document.getElementById('lista-jugadores').innerHTML = estado.jugadores.map((j, i) =>
+        `<span class="pill" style="background:${coloresHex[j.color]};outline:${estado.iniciada && estado.turnoIdx===i ? '3px solid #fff':'none'}">${j.nombre}</span>`
+      ).join('');
+
+      const esAnfitrion = estado.jugadores[0]?.id === miId;
+      document.getElementById('btn-iniciar').classList.toggle('oculto', estado.iniciada || !esAnfitrion || estado.jugadores.length < 2);
+      document.getElementById('panel-dado').classList.toggle('oculto', !estado.iniciada || !!estado.ganador);
+
+      const actual = estado.jugadores[estado.turnoIdx];
+      const esMiTurno = estado.iniciada && actual && actual.id === miId;
+      document.getElementById('btn-dado').disabled = !esMiTurno || estado.esperandoMovimiento;
+
+      estado.jugadores.forEach((j) => {
+        j.fichas.forEach((prog, fIdx) => {
+          const [r, c] = coordsFicha(j.color, prog, fIdx);
+          const celda = document.getElementById(`c-${r}-${c}`);
+          if (!celda) return;
+          const f = document.createElement('div');
+          f.className = `ficha f-${j.color}`;
+          const puedeMover = esMiTurno && estado.esperandoMovimiento && ((prog === -1 && estado.dado === 6) || (prog >= 0 && prog + estado.dado <= 56));
+          if (puedeMover) {
+            f.classList.add('movible');
+            f.onclick = () => socket.emit('mover_ficha', { fichaIdx: fIdx });
+          }
+          celda.appendChild(f);
+        });
+      });
+    }
+
+    function crearSala() { socket.emit('crear_sala', { nombre: document.getElementById('inp-nombre').value }); }
+    function unirseSala() { socket.emit('unirse_sala', { codigo: document.getElementById('inp-codigo').value, nombre: document.getElementById('inp-nombre').value }); }
+    function compartirWA() {
+      var url = location.origin + "/?sala=" + estado.codigo;
+      var mensaje = "Juguemos India (Ludo) online! Entra aqui: " + url;
+      var wa = new URL("https://wa.me");
+      wa.searchParams.set("text", mensaje);
+      window.location.href = wa.toString();
+    }
+
+    socket.on('unido_sala', (data) => {
+      miId = data.miId;
+      estado = data.estado;
+      document.getElementById('vista-inicio').classList.add('oculto');
+      document.getElementById('vista-sala').classList.remove('oculto');
+      renderizar();
+    });
+    socket.on('actualizar_estado', (nuevo) => { estado = nuevo; renderizar(); });
+    socket.on('error_sala', (msg) => alert(msg));
+  </script>
+</body>
+</html>
