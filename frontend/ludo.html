@@ -56,6 +56,7 @@
   <div id="vista-inicio" class="card">
     <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
     <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <button style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;" onclick="socket.emit('ludo_crear_bot', { nombre: document.getElementById('inp-nombre').value, jugadorId: obtenerJugadorId() })">🤖 Jugar contra el Bot</button>
     <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
     <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
     <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
@@ -63,7 +64,7 @@
   <div id="vista-sala" class="card oculto">
     <div class="barra-info">
       <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
-      <button class="btn-wa" style="width:auto;padding:7px 14px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar WhatsApp</button>
+      <button class="btn-wa" style="width:auto;padding:7px 14px;margin:0;font-size:0.85rem;" id="btn-wa" onclick="compartirWA()">📲 Invitar WhatsApp</button>
     </div>
     <div id="lista-jugadores" class="jugadores-lista"></div>
     <button id="btn-iniciar" class="btn-prim oculto" onclick="socket.emit('iniciar_partida')">▶️ Iniciar Partida</button>
@@ -160,6 +161,9 @@ return RECTA_FINAL[color][progreso - 51];
 function renderizar() {
 crearTablero();
 document.getElementById('lbl-codigo').textContent = estado.codigo;
+const esContraBot = estado.jugadores.some(j => j.id && j.id.startsWith('bot_'));
+const btnWa = document.getElementById('btn-wa');
+if (btnWa) btnWa.classList.toggle('oculto', esContraBot);
 document.getElementById('msg-estado').textContent = estado.mensaje;
 const dadoEl = document.getElementById('lbl-dado');
 dadoEl.textContent = estado.dado ? (CARAS_DADO[estado.dado] || estado.dado) : '🎲';

@@ -47,6 +47,7 @@
   <div id="vista-inicio" class="card">
     <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
     <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <button style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;" onclick="socket.emit('xo_crear_bot', { nombre: document.getElementById('inp-nombre').value, jugadorId: obtenerJugadorId() })">🤖 Jugar contra el Bot</button>
     <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
     <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
     <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
@@ -56,7 +57,7 @@
     <div class="barra-info">
       <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
       <div style="display:flex;gap:6px;">
-        <button class="btn-wa" style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar</button>
+        <button class="btn-wa" style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;" id="btn-wa" onclick="compartirWA()">📲 Invitar</button>
         <button style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;background:#ef4444;color:#fff;" onclick="salirSala()">🚪 Salir</button>
       </div>
     </div>
@@ -92,6 +93,9 @@
 
     function renderizar() {
       document.getElementById('lbl-codigo').textContent = estado.codigo;
+      const esContraBot = estado.jugadores.some(j => j.id && j.id.startsWith('bot_'));
+      const btnWa = document.getElementById('btn-wa');
+      if (btnWa) btnWa.classList.toggle('oculto', esContraBot);
       document.getElementById('msg-estado').textContent = estado.mensaje;
       document.getElementById('pts-x').textContent = estado.marcador.X;
       document.getElementById('pts-o').textContent = estado.marcador.O;
