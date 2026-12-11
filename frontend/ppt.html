@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Piedra, Papel o Tijera Online</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top, #1e293b, #090d16); color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+    .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; }
+    .nav-juegos a { text-decoration: none; color: #f8fafc; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; }
+    h1 { margin: 4px 0 12px; font-size: 1.45rem; text-align: center; }
+    .card { background: rgba(30, 41, 59, 0.92); border: 1px solid #334155; border-radius: 18px; padding: 16px; width: 100%; max-width: 410px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
+    button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; transition: transform 0.1s; }
+    button:active { transform: scale(0.96); }
+    .btn-prim { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-sec { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+    .btn-wa { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .barra-info { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 10px 12px; border-radius: 12px; margin-bottom: 12px; }
+
+    /* Arena de duelo */
+    .arena { width: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; background: #0f172a; border: 1px solid #334155; border-radius: 16px; padding: 14px 10px; margin-bottom: 12px; text-align: center; }
+    .combatiente span.nom { display: block; font-size: 0.8rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .combatiente strong.pts { display: block; font-size: 1.3rem; color: #38bdf8; margin: 2px 0 6px; }
+    .mano-box { width: 76px; height: 76px; margin: 0 auto; border-radius: 50%; background: #1e293b; border: 2px solid #334155; display: flex; align-items: center; justify-content: center; font-size: 2.5rem; }
+    .mano-lista { border-color: #10b981; box-shadow: 0 0 15px rgba(16,185,129,0.25); }
+    .vs { font-weight: 900; color: #64748b; font-size: 1.1rem; }
+
+    /* Botones de elección */
+    .opciones { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 10px; }
+    .btn-arma { background: #0f172a; border: 2px solid #334155; border-radius: 16px; padding: 14px 6px; color: #f8fafc; display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 0; }
+    .btn-arma span.ico { font-size: 2.3rem; line-height: 1; }
+    .btn-arma span.txt { font-size: 0.82rem; font-weight: 700; }
+    .btn-arma.seleccionada { border-color: #38bdf8; background: rgba(56, 189, 248, 0.15); }
+    .btn-arma:disabled { opacity: 0.5; cursor: not-allowed; }
+    .oculto { display: none !important; }
+  </style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="nav-juegos">
+    <a href="/">🏠 Menú Principal</a>
+  </div>
+  <h1>✊✋✌️ Piedra, Papel o Tijera</h1>
+
+  <div id="vista-inicio" class="card">
+    <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
+    <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
+    <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
+    <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
+  </div>
+
+  <div id="vista-sala" class="card oculto">
+    <div class="barra-info">
+      <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-wa" style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar</button>
+        <button style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;background:#ef4444;color:#fff;" onclick="salirSala()">🚪 Salir</button>
+      </div>
+    </div>
+
+    <div class="arena">
+      <div class="combatiente">
+        <span class="nom" id="nom-1">Jugador 1</span>
+        <strong class="pts" id="pts-1">0</strong>
+        <div class="mano-box" id="mano-1">❓</div>
+      </div>
+      <div class="vs">VS</div>
+      <div class="combatiente">
+        <span class="nom" id="nom-2">Esperando...</span>
+        <strong class="pts" id="pts-2">0</strong>
+        <div class="mano-box" id="mano-2">❓</div>
+      </div>
+    </div>
+
+    <div id="msg-estado" style="text-align:center;font-weight:600;color:#fbbf24;margin:4px 0 10px;height:40px;display:flex;align-items:center;justify-content:center;line-height:1.2;"></div>
+
+    <div id="panel-armas" class="opciones">
+      <button class="btn-arma" id="arm-piedra" onclick="elegir('piedra')"><span class="ico">✊</span><span class="txt">Piedra</span></button>
+      <button class="btn-arma" id="arm-papel" onclick="elegir('papel')"><span class="ico">✋</span><span class="txt">Papel</span></button>
+      <button class="btn-arma" id="arm-tijera" onclick="elegir('tijera')"><span class="ico">✌️</span><span class="txt">Tijera</span></button>
+    </div>
+
+    <button id="btn-revancha" class="btn-prim oculto" style="margin-top:6px;" onclick="socket.emit('ppt_nueva_ronda')">🔄 Siguiente Ronda</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let miId = null;
+    let estado = null;
+    let miEleccionLocal = null;
+
+    const EMOJIS = { piedra: '✊', papel: '✋', tijera: '✌️' };
+    const params = new URLSearchParams(location.search);
+    if (params.get('sala')) document.getElementById('inp-codigo').value = params.get('sala').toUpperCase();
+
+    function obtenerJugadorId() {
+      var id = localStorage.getItem('ppt_jugador_id');
+      if (!id) {
+        id = 'ppt_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('ppt_jugador_id', id);
+      }
+      return id;
+    }
+
+    function renderizar() {
+      document.getElementById('lbl-codigo').textContent = estado.codigo;
+      document.getElementById('msg-estado').textContent = estado.mensaje;
+
+      if (!estado.resultado && estado.jugadores.every(j => !j.listo)) {
+        miEleccionLocal = null;
+      }
+
+      const j1 = estado.jugadores[0];
+      const j2 = estado.jugadores[1];
+
+      document.getElementById('nom-1').textContent = j1 ? ((j1.conectado === false ? '⏳ ' : '') + j1.nombre) : 'Jugador 1';
+      document.getElementById('pts-1').textContent = j1 ? j1.puntos : '0';
+      const m1 = document.getElementById('mano-1');
+      m1.className = 'mano-box' + (j1 && j1.listo ? ' mano-lista' : '');
+      m1.textContent = estado.resultado && j1 ? EMOJIS[j1.jugada] : (j1 && j1.listo ? '✅' : '❓');
+
+      document.getElementById('nom-2').textContent = j2 ? ((j2.conectado === false ? '⏳ ' : '') + j2.nombre) : 'Esperando rival...';
+      document.getElementById('pts-2').textContent = j2 ? j2.puntos : '0';
+      const m2 = document.getElementById('mano-2');
+      m2.className = 'mano-box' + (j2 && j2.listo ? ' mano-lista' : '');
+      m2.textContent = estado.resultado && j2 ? EMOJIS[j2.jugada] : (j2 && j2.listo ? '✅' : '❓');
+
+      const yo = estado.jugadores.find(j => j.id === miId);
+      const bloquear = Boolean(estado.resultado) || (yo && yo.listo) || estado.jugadores.length < 2;
+
+      ['piedra', 'papel', 'tijera'].forEach(arma => {
+        const btn = document.getElementById('arm-' + arma);
+        btn.disabled = bloquear;
+        btn.classList.toggle('seleccionada', miEleccionLocal === arma);
+      });
+
+      document.getElementById('btn-revancha').classList.toggle('oculto', !estado.resultado || estado.jugadores.length < 2);
+    }
+
+    function elegir(jugada) {
+      miEleccionLocal = jugada;
+      socket.emit('ppt_elegir', { jugada: jugada });
+    }
+    function crearSala() {
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('ppt_nombre', nombre);
+      socket.emit('ppt_crear_sala', { nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function unirseSala() {
+      var codigo = document.getElementById('inp-codigo').value;
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('ppt_nombre', nombre);
+      socket.emit('ppt_unirse_sala', { codigo: codigo, nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function salirSala() {
+      localStorage.removeItem('ppt_sala_activa');
+      location.href = location.pathname;
+    }
+    function compartirWA() {
+      var url = location.origin + "/ppt.html?sala=" + estado.codigo;
+      var mensaje = "Juguemos Piedra, Papel o Tijera online! Entra aqui: " + url;
+      window.open("https://" + "wa.me/?text=" + encodeURIComponent(mensaje), "_blank");
+    }
+
+    socket.on('connect', () => {
+      var salaActiva = localStorage.getItem('ppt_sala_activa');
+      if (salaActiva) {
+        socket.emit('ppt_unirse_sala', {
+          codigo: salaActiva,
+          nombre: localStorage.getItem('ppt_nombre') || '',
+          jugadorId: obtenerJugadorId()
+        });
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+});
+socket.on('ppt_unido_sala', (data) => {
+miId = data.miId;
+estado = data.estado;
+localStorage.setItem('ppt_sala_activa', data.codigo);
+document.getElementById('vista-inicio').classList.add('oculto');
+document.getElementById('vista-sala').classList.remove('oculto');
+renderizar();
+});
+socket.on('ppt_actualizar_estado', (nuevo) => { estado = nuevo; renderizar(); });
+socket.on('ppt_error_sala', (msg) => {
+localStorage.removeItem('ppt_sala_activa');
+alert(msg);
+});
+
+
+
+
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

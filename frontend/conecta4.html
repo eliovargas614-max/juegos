@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Conecta 4 Online</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top, #1e293b, #090d16); color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+    .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; }
+    .nav-juegos a { text-decoration: none; color: #f8fafc; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; }
+    h1 { margin: 4px 0 12px; font-size: 1.5rem; }
+    .card { background: rgba(30, 41, 59, 0.92); border: 1px solid #334155; border-radius: 18px; padding: 14px; width: 100%; max-width: 420px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
+    button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; transition: transform 0.1s; }
+    button:active { transform: scale(0.97); }
+    .btn-prim { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-sec { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+    .btn-wa { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .barra-info { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 10px 12px; border-radius: 12px; margin-bottom: 10px; }
+    .marcador { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; text-align: center; }
+    .caja-pts { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 4px; }
+    .caja-pts span { display: block; font-size: 0.75rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .caja-pts strong { font-size: 1.3rem; }
+
+    /* Tablero clásico azul de Conecta 4 */
+    .tablero-c4 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; background: linear-gradient(180deg, #2563eb, #1d4ed8); padding: 10px; border-radius: 16px; border: 4px solid #1e40af; width: 100%; max-width: 370px; aspect-ratio: 7 / 6; margin: 6px auto; contain: layout paint; transform: translateZ(0); box-shadow: 0 12px 25px rgba(0,0,0,0.6), inset 0 2px 6px rgba(255,255,255,0.25); }
+    .hueco { width: 100%; height: 100%; border-radius: 50%; background: #090d16; box-shadow: inset 0 4px 6px rgba(0,0,0,0.8); cursor: pointer; position: relative; transition: transform 0.1s; }
+    .hueco:active { transform: scale(0.93); }
+    .ficha-rojo { background: radial-gradient(circle at 30% 30%, #fca5a5, #ef4444 55%, #991b1b); box-shadow: inset 0 -3px 5px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.5);  }
+    .ficha-amarillo { background: radial-gradient(circle at 30% 30%, #fef08a, #eab308 55%, #854d0e); box-shadow: inset 0 -3px 5px rgba(0,0,0,0.5), 0 2px 4px rgba(0,0,0,0.5);  }
+    .ficha-nueva { animation: caer 0.28s ease-out; }
+    .ganadora { outline: 4px solid #ffffff; animation: pulsoWin 0.7s infinite; z-index: 5; }
+    @keyframes caer { 0% { transform: translateY(-35px); opacity: 0.6; } 100% { transform: translateY(0); opacity: 1; } }
+    @keyframes pulsoWin { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+    .oculto { display: none !important; }
+  </style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="nav-juegos">
+    <a href="/">🏠 Menú Principal</a>
+  </div>
+  <h1>🔴🟡 Conecta 4 Online</h1>
+
+  <div id="vista-inicio" class="card">
+    <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
+    <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
+    <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
+    <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
+  </div>
+
+  <div id="vista-sala" class="card oculto">
+    <div class="barra-info">
+      <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-wa" style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar</button>
+        <button style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;background:#ef4444;color:#fff;" onclick="salirSala()">🚪 Salir</button>
+      </div>
+    </div>
+
+    <div class="marcador">
+      <div class="caja-pts"><span id="lbl-jug-r">Rojo</span><strong id="pts-r" style="color:#ef4444;">0</strong></div>
+      <div class="caja-pts"><span>Empates</span><strong id="pts-e" style="color:#94a3b8;">0</strong></div>
+      <div class="caja-pts"><span id="lbl-jug-a">Amarillo</span><strong id="pts-a" style="color:#eab308;">0</strong></div>
+    </div>
+
+    <div id="msg-estado" style="text-align:center;font-weight:600;color:#fbbf24;margin:4px 0;height:40px;display:flex;align-items:center;justify-content:center;line-height:1.2;"></div>
+    <div id="tablero-c4" class="tablero-c4"></div>
+    <button id="btn-revancha" class="btn-prim oculto" style="margin-top:8px;" onclick="socket.emit('c4_nueva_ronda')">🔄 Siguiente Ronda</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let miId = null;
+    let estado = null;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('sala')) document.getElementById('inp-codigo').value = params.get('sala').toUpperCase();
+
+    function obtenerJugadorId() {
+      var id = localStorage.getItem('c4_jugador_id');
+      if (!id) {
+        id = 'c4_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('c4_jugador_id', id);
+      }
+      return id;
+    }
+
+    function esGanadora(r, c) {
+      return estado.lineaGanadora && estado.lineaGanadora.some(([gr, gc]) => gr === r && gc === c);
+    }
+
+    function inicializarTablero() {
+      const grid = document.getElementById('tablero-c4');
+      if (grid.children.length === 42) return;
+      grid.innerHTML = '';
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 7; c++) {
+          const hueco = document.createElement('div');
+          hueco.className = 'hueco';
+          hueco.id = 'h-' + r + '-' + c;
+          hueco.onclick = () => socket.emit('c4_soltar_ficha', { col: c });
+          grid.appendChild(hueco);
+        }
+      }
+    }
+
+    function renderizar() {
+      inicializarTablero();
+      document.getElementById('lbl-codigo').textContent = estado.codigo;
+      document.getElementById('msg-estado').textContent = estado.mensaje;
+      document.getElementById('pts-r').textContent = estado.marcador.rojo;
+      document.getElementById('pts-a').textContent = estado.marcador.amarillo;
+      document.getElementById('pts-e').textContent = estado.marcador.empates;
+
+      const jR = estado.jugadores.find(j => j.color === 'rojo');
+      const jA = estado.jugadores.find(j => j.color === 'amarillo');
+      document.getElementById('lbl-jug-r').textContent = jR ? ((jR.conectado === false ? '⏳ ' : '🔴 ') + jR.nombre) : 'Esperando Rojo...';
+      document.getElementById('lbl-jug-a').textContent = jA ? ((jA.conectado === false ? '⏳ ' : '🟡 ') + jA.nombre) : 'Esperando Amarillo...';
+
+      document.getElementById('btn-revancha').classList.toggle('oculto', !estado.ganador || estado.jugadores.length < 2);
+
+      for (let r = 0; r < 6; r++) {
+        for (let c = 0; c < 7; c++) {
+          const hueco = document.getElementById('h-' + r + '-' + c);
+          const val = estado.tablero[r][c];
+          const yaTeniaFicha = hueco.classList.contains('ficha-rojo') || hueco.classList.contains('ficha-amarillo');
+
+          if (!val) {
+            hueco.className = 'hueco';
+          } else {
+            hueco.classList.add('ficha-' + val);
+            if (!yaTeniaFicha) hueco.classList.add('ficha-nueva');
+          }
+
+          if (esGanadora(r, c)) hueco.classList.add('ganadora');
+          else hueco.classList.remove('ganadora');
+        }
+      }
+    }
+
+    function crearSala() {
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('c4_nombre', nombre);
+      socket.emit('c4_crear_sala', { nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function unirseSala() {
+      var codigo = document.getElementById('inp-codigo').value;
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('c4_nombre', nombre);
+      socket.emit('c4_unirse_sala', { codigo: codigo, nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function salirSala() {
+      localStorage.removeItem('c4_sala_activa');
+      location.href = location.pathname;
+    }
+    function compartirWA() {
+      var url = location.origin + "/conecta4.html?sala=" + estado.codigo;
+      var mensaje = "Juguemos Conecta 4 online! Entra aqui: " + url;
+      window.open("https://" + "wa.me/?text=" + encodeURIComponent(mensaje), "_blank");
+    }
+
+    socket.on('connect', () => {
+      var salaActiva = localStorage.getItem('c4_sala_activa');
+      if (salaActiva) {
+        socket.emit('c4_unirse_sala', {
+          codigo: salaActiva,
+          nombre: localStorage.getItem('c4_nombre') || '',
+          jugadorId: obtenerJugadorId()
+        });
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+    });
+
+    socket.on('c4_unido_sala', (data) => {
+      miId = data.miId;
+      estado = data.estado;
+      localStorage.setItem('c4_sala_activa', data.codigo);
+      document.getElementById('vista-inicio').classList.add('oculto');
+      document.getElementById('vista-sala').classList.remove('oculto');
+      renderizar();
+    });
+    socket.on('c4_actualizar_estado', (nuevo) => { estado = nuevo; renderizar(); });
+    socket.on('c4_error_sala', (msg) => {
+      localStorage.removeItem('c4_sala_activa');
+      alert(msg);
+    });
+
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

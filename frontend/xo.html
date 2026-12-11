@@ -9,7 +9,7 @@
     body { margin: 0; background: radial-gradient(circle at top, #1e293b, #090d16); color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
     .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; }
     .nav-juegos a { text-decoration: none; color: #94a3b8; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; }
-    .nav-juegos a.activo { background: #3b82f6; color: #fff; }
+    .nav-juegos a.activo { background: transparent; color: #f8fafc; }
     h1 { margin: 4px 0 12px; font-size: 1.5rem; }
     .card { background: rgba(30, 41, 59, 0.92); border: 1px solid #334155; border-radius: 18px; padding: 14px; overflow: hidden; width: 100%; max-width: 400px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; }
     input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
@@ -31,11 +31,16 @@
     @keyframes latido { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
     .oculto { display: none !important; }
   </style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
   <div class="nav-juegos">
-    <a href="/">🏠 Menú Principal</a><a href="/ludo.html">🎲 India (Ludo)</a>
-    <a href="/xo.html" class="activo">❌⭕ X y 0</a>
+    <a href="/">🏠 Menú Principal</a>
+    <a href="/xo.html">❌⭕ X y 0</a>
   </div>
   <h1>❌⭕ X y 0 Online</h1>
 
@@ -165,6 +170,11 @@
       localStorage.removeItem('xo_sala_activa');
       alert(msg);
     });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>

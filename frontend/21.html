@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>21 Online (Blackjack)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top, #1e293b, #090d16); color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+    .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; }
+    .nav-juegos a { text-decoration: none; color: #f8fafc; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; }
+    h1 { margin: 4px 0 12px; font-size: 1.5rem; }
+    .card { background: rgba(30, 41, 59, 0.92); border: 1px solid #334155; border-radius: 18px; padding: 14px; width: 100%; max-width: 430px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
+    button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; transition: transform 0.1s; }
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-prim { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-sec { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+    .btn-warn { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; }
+    .btn-wa { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .barra-info { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 10px 12px; border-radius: 12px; margin-bottom: 10px; }
+
+    /* Mesa de cartas */
+    .mesa { width: 100%; background: radial-gradient(circle, #065f46, #064e3b); border: 3px solid #047857; border-radius: 16px; padding: 10px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; box-shadow: inset 0 0 18px rgba(0,0,0,0.5); }
+    .asiento { background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 8px 10px; }
+    .asiento.activo { border-color: #fbbf24; box-shadow: 0 0 12px rgba(251,191,36,0.35); }
+    .asiento-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; margin-bottom: 6px; }
+    .cartas-fila { display: flex; gap: 6px; flex-wrap: wrap; min-height: 58px; align-items: center; }
+    .naipe { width: 42px; height: 58px; background: #ffffff; border-radius: 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 900; font-size: 1.05rem; line-height: 1.05; box-shadow: 0 3px 6px rgba(0,0,0,0.45); user-select: none; }
+    .naipe.roja { color: #dc2626; }
+    .naipe.negra { color: #0f172a; }
+    .naipe.oculta { background: repeating-linear-gradient(45deg, #1d4ed8, #1d4ed8 5px, #1e40af 5px, #1e40af 10px); border: 2px solid #fff; color: transparent; }
+
+    .acciones { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .oculto { display: none !important; }
+  </style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div class="nav-juegos">
+    <a href="/">🏠 Menú Principal</a>
+  </div>
+  <h1>🃏 21 Online (Blackjack)</h1>
+
+  <div id="vista-inicio" class="card">
+    <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
+    <button class="btn-prim" onclick="crearSala()">Crear Mesa Nueva</button>
+    <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
+    <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
+    <button class="btn-sec" onclick="unirseSala()">Unirse a Mesa</button>
+  </div>
+
+  <div id="vista-sala" class="card oculto">
+    <div class="barra-info">
+      <div>Mesa: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-wa" style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar</button>
+        <button style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;background:#ef4444;color:#fff;" onclick="salirSala()">🚪 Salir</button>
+      </div>
+    </div>
+
+    <button id="btn-iniciar" class="btn-prim oculto" onclick="socket.emit('bj_iniciar')">▶️ Repartir Cartas</button>
+    <div id="msg-estado" style="text-align:center;font-weight:600;color:#fbbf24;margin:4px 0 8px;min-height:24px;"></div>
+
+    <div id="mesa-cartas" class="mesa"></div>
+
+    <div id="panel-acciones" class="acciones oculto">
+      <button id="btn-pedir" class="btn-prim" onclick="socket.emit('bj_pedir')">🃏 Pedir Carta</button>
+      <button id="btn-plantarse" class="btn-warn" onclick="socket.emit('bj_plantarse')">✋ Plantarse</button>
+    </div>
+
+    <button id="btn-revancha" class="btn-prim oculto" style="margin-top:6px;" onclick="socket.emit('bj_nueva_ronda')">🔄 Siguiente Ronda</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let miId = null;
+    let estado = null;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('sala')) document.getElementById('inp-codigo').value = params.get('sala').toUpperCase();
+
+    function obtenerJugadorId() {
+      var id = localStorage.getItem('bj_jugador_id');
+      if (!id) {
+        id = 'bj_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('bj_jugador_id', id);
+      }
+      return id;
+    }
+
+    function renderizar() {
+      document.getElementById('lbl-codigo').textContent = estado.codigo;
+      document.getElementById('msg-estado').textContent = estado.mensaje;
+
+      const esAnfitrion = estado.jugadores[0] && estado.jugadores[0].id === miId;
+      document.getElementById('btn-iniciar').classList.toggle('oculto', estado.iniciada || !esAnfitrion || estado.jugadores.length < 2);
+
+      const esMiTurno = estado.iniciada && !estado.terminada && estado.turnoId === miId;
+      document.getElementById('panel-acciones').classList.toggle('oculto', !estado.iniciada || estado.terminada);
+      document.getElementById('btn-pedir').disabled = !esMiTurno;
+      document.getElementById('btn-plantarse').disabled = !esMiTurno;
+      document.getElementById('btn-revancha').classList.toggle('oculto', !estado.terminada || estado.jugadores.length < 2);
+
+      const mesa = document.getElementById('mesa-cartas');
+      mesa.innerHTML = estado.jugadores.map(j => {
+        const esTurno = estado.turnoId === j.id;
+        const badgeEstado = j.pasado ? '💥 Pasado' : (j.plantado ? '✋ Plantado' : (esTurno ? '⏳ Jugando...' : ''));
+        const ptsTxt = j.puntosMano !== null ? (j.puntosMano + ' pts') : '? pts';
+        const cartasHtml = (j.mano || []).map(c => {
+          if (c.valor === '?') return '<div class="naipe oculta">?</div>';
+          const colorCls = (c.palo === '♥' || c.palo === '♦') ? 'roja' : 'negra';
+          return '<div class="naipe ' + colorCls + '"><span>' + c.valor + '</span><span>' + c.palo + '</span></div>';
+        }).join('');
+
+        return '<div class="asiento' + (esTurno ? ' activo' : '') + '">' +
+          '<div class="asiento-top"><strong>' + (j.conectado === false ? '⏳ ' : '') + j.nombre + ' (🏆 ' + j.victorias + ')</strong><span>' + badgeEstado + ' · <b>' + ptsTxt + '</b></span></div>' +
+          '<div class="cartas-fila">' + (cartasHtml || '<span style="color:#94a3b8;font-size:0.8rem;">Esperando reparto...</span>') + '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    function crearSala() {
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('bj_nombre', nombre);
+      socket.emit('bj_crear_sala', { nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function unirseSala() {
+      var codigo = document.getElementById('inp-codigo').value;
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('bj_nombre', nombre);
+      socket.emit('bj_unirse_sala', { codigo: codigo, nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function salirSala() {
+      localStorage.removeItem('bj_sala_activa');
+      location.href = location.pathname;
+    }
+    function compartirWA() {
+      var url = location.origin + "/21.html?sala=" + estado.codigo;
+      var mensaje = "🃏 ¡Juguemos 21 (Blackjack) online! Entra aquí: " + url;
+      window.open("https://" + "wa.me/?text=" + encodeURIComponent(mensaje), "_blank");
+    }
+
+    socket.on('connect', () => {
+      var salaActiva = localStorage.getItem('bj_sala_activa');
+      if (salaActiva) {
+        socket.emit('bj_unirse_sala', {
+          codigo: salaActiva,
+          nombre: localStorage.getItem('bj_nombre') || '',
+          jugadorId: obtenerJugadorId()
+        });
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+    });
+
+    socket.on('bj_unido_sala', (data) => {
+      miId = data.miId;
+      estado = data.estado;
+      localStorage.setItem('bj_sala_activa', data.codigo);
+      document.getElementById('vista-inicio').classList.add('oculto');
+      document.getElementById('vista-sala').classList.remove('oculto');
+      renderizar();
+    });
+    socket.on('bj_actualizar_estado', (nuevo) => { estado = nuevo; renderizar(); });
+    socket.on('bj_error_sala', (msg) => {
+localStorage.removeItem('bj_sala_activa');
+alert(msg);
+});
+
+
+
+
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>

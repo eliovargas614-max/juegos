@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "net.webhost507.juegos.twa",
+    "sha256_cert_fingerprints": ["C0:E0:BE:0C:0E:85:01:36:CE:9E:B7:C9:96:56:38:9C:6C:B8:5B:0E:03:61:6E:C0:90:DB:A9:CC:D7:A2:3A:91"]
+  }
+}]

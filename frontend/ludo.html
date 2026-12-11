@@ -44,9 +44,14 @@
     .pill { padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
   .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; } .nav-juegos a { text-decoration: none; color: #94a3b8; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; } .nav-juegos a.activo { background: #10b981; color: #fff; }
   </style>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
 </head>
 <body>
-  <div class="nav-juegos"><a href="/">🏠 Menú Principal</a><a href="/ludo.html" class="activo">🎲 India (Ludo)</a><a href="/xo.html">❌⭕ X y 0</a></div>
+  <div class="nav-juegos"><a href="/">🏠 Menú Principal</a><a href="/ludo.html" class="activo">🎲 India (Ludo)</a></div>
   <h1>🎲 India Online (Ludo)</h1>
   <div id="vista-inicio" class="card">
     <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
@@ -247,6 +252,11 @@ alert(msg);
 
 
 
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
   </script>
 </body>
 </html>
