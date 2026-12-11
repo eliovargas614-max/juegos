@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>India Online (Ludo)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top, #1e293b, #090d16); color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+    h1 { margin: 6px 0 14px; font-size: 1.5rem; letter-spacing: 0.5px; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+    .card { background: rgba(30, 41, 59, 0.92); backdrop-filter: blur(8px); border: 1px solid #334155; border-radius: 18px; padding: 14px; width: 100%; max-width: 430px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
+    input:focus { border-color: #38bdf8; }
+    button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; transition: transform 0.1s, opacity 0.2s; }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-prim { background: linear-gradient(135deg, #10b981, #059669); color: #fff; box-shadow: 0 4px 12px rgba(16,185,129,0.3); }
+    .btn-sec { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+    .btn-wa { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .tablero { display: grid; grid-template-columns: repeat(15, 1fr); grid-template-rows: repeat(15, 1fr); width: 100%; max-width: 390px; aspect-ratio: 1 / 1; background: #f8fafc; border: 6px solid #334155; border-radius: 14px; overflow: hidden; margin: 10px auto; box-shadow: 0 10px 25px rgba(0,0,0,0.5), inset 0 0 8px rgba(0,0,0,0.2); }
+    .celda { border: 1px solid #cbd5e1; position: relative; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 1px; font-size: 0.75rem; color: #64748b; user-select: none; }
+    .base-celda { border: none !important; }
+    .rojo-bg { background: #ef4444; } .verde-bg { background: #22c55e; } .amarillo-bg { background: #eab308; } .azul-bg { background: #3b82f6; }
+    .base-blanca { background: #ffffff !important; border: none !important; }
+    .nido { border-radius: 50%; border: 2px solid rgba(0,0,0,0.15) !important; box-shadow: inset 0 2px 4px rgba(0,0,0,0.15); }
+    .nido-rojo { background: #fee2e2; } .nido-verde { background: #dcfce7; } .nido-amarillo { background: #fef9c3; } .nido-azul { background: #dbeafe; }
+    .segura { background: #e2e8f0; }
+    .segura::after { content: "★"; position: absolute; font-size: 0.85rem; color: #94a3b8; z-index: 1; }
+    .salida-rojo::after, .salida-verde::after, .salida-amarillo::after, .salida-azul::after { color: rgba(255,255,255,0.85); font-weight: bold; }
+    .meta { border: none !important; background: conic-gradient(from -45deg, #22c55e 0deg 90deg, #eab308 90deg 180deg, #3b82f6 180deg 270deg, #ef4444 270deg 360deg); }
+    .ficha { width: 17px; height: 17px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 3px 5px rgba(0,0,0,0.6), inset 0 -2px 3px rgba(0,0,0,0.4); transition: transform 0.15s; z-index: 3; }
+    .f-rojo { background: radial-gradient(circle at 30% 30%, #fca5a5, #dc2626 60%, #7f1d1d); }
+    .f-verde { background: radial-gradient(circle at 30% 30%, #86efac, #16a34a 60%, #14532d); }
+    .f-amarillo { background: radial-gradient(circle at 30% 30%, #fde047, #ca8a04 60%, #713f12); }
+    .f-azul { background: radial-gradient(circle at 30% 30%, #93c5fd, #2563eb 60%, #1e3a8a); }
+    .movible { outline: 3px solid #0f172a; cursor: pointer; animation: pulso 0.75s infinite; z-index: 6; }
+    @keyframes pulso { 0%,100% { transform: scale(1.18); } 50% { transform: scale(1.38); } }
+    .barra-info { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; }
+    .dado-box { font-size: 2.2rem; line-height: 1; background: #ffffff; color: #0f172a; width: 52px; height: 52px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.4), inset 0 -3px 0 #cbd5e1; }
+    .girar { animation: sacudida 0.35s ease-in-out; }
+    @keyframes sacudida { 0% { transform: rotate(0deg) scale(1); } 25% { transform: rotate(-15deg) scale(1.1); } 75% { transform: rotate(15deg) scale(1.1); } 100% { transform: rotate(0deg) scale(1); } }
+    .oculto { display: none !important; }
+    .jugadores-lista { width: 100%; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 6px 0; }
+    .pill { padding: 5px 12px; border-radius: 99px; font-size: 0.82rem; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+  .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; } .nav-juegos a { text-decoration: none; color: #94a3b8; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; } .nav-juegos a.activo { background: #10b981; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="nav-juegos"><a href="/">🏠 Menú Principal</a><a href="/ludo.html" class="activo">🎲 India (Ludo)</a><a href="/xo.html">❌⭕ X y 0</a></div>
+  <h1>🎲 India Online (Ludo)</h1>
+  <div id="vista-inicio" class="card">
+    <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
+    <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
+    <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
+    <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
+  </div>
+  <div id="vista-sala" class="card oculto">
+    <div class="barra-info">
+      <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
+      <button class="btn-wa" style="width:auto;padding:7px 14px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar WhatsApp</button>
+    </div>
+    <div id="lista-jugadores" class="jugadores-lista"></div>
+    <button id="btn-iniciar" class="btn-prim oculto" onclick="socket.emit('iniciar_partida')">▶️ Iniciar Partida</button>
+    <div id="msg-estado" style="text-align:center;font-weight:600;color:#fbbf24;margin:6px 0;min-height:22px;"></div>
+    <div id="tablero" class="tablero"></div>
+    <div id="panel-dado" class="barra-info oculto" style="margin-top:6px;margin-bottom:0;">
+      <div class="dado-box" id="lbl-dado">🎲</div>
+      <button id="btn-dado" class="btn-prim" style="width:auto;padding:12px 26px;margin:0;font-size:1.05rem;" onclick="lanzarDado()">🎲 Tirar Dado</button>
+    </div>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let miId = null;
+    let estado = null;
+    let ultimoDado = null;
+    const params = new URLSearchParams(location.search);
+    if (params.get('sala')) document.getElementById('inp-codigo').value = params.get('sala').toUpperCase();
+    const CARAS_DADO = { 1: '⚀', 2: '⚁', 3: '⚂', 4: '⚃', 5: '⚄', 6: '⚅' };
+    const CAMINO = [
+      [6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],
+      [1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],
+      [8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],
+      [13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]
+    ];
+    const RECTA_FINAL = {
+      rojo: [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+      verde: [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+      amarillo: [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+      azul: [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]]
+    };
+    const BASE_POS = {
+      rojo: [[2,2],[2,3],[3,2],[3,3]],
+      verde: [[2,11],[2,12],[3,11],[3,12]],
+      amarillo: [[11,11],[11,12],[12,11],[12,12]],
+      azul: [[11,2],[11,3],[12,2],[12,3]]
+    };
+    const OFFSET = { rojo: 0, verde: 13, amarillo: 26, azul: 39 };
+    const SEGURAS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
+    function esNido(r, c) {
+      for (const [color, coords] of Object.entries(BASE_POS)) {
+        if (coords.some(([br, bc]) => br === r && bc === c)) return color;
+      }
+      return null;
+    }
+    function crearTablero() {
+      const t = document.getElementById('tablero');
+      t.innerHTML = '';
+      for (let r = 0; r < 15; r++) {
+        for (let c = 0; c < 15; c++) {
+          const d = document.createElement('div');
+          d.className = 'celda';
+          d.id = 'c-' + r + '-' + c;
+          const nidoColor = esNido(r, c);
+          if (r < 6 && c < 6) {
+            d.classList.add('base-celda', (r >= 1 && r <= 4 && c >= 1 && c <= 4) ? 'base-blanca' : 'rojo-bg');
+            if (nidoColor) d.classList.add('nido', 'nido-rojo');
+          } else if (r < 6 && c > 8) {
+            d.classList.add('base-celda', (r >= 1 && r <= 4 && c >= 10 && c <= 13) ? 'base-blanca' : 'verde-bg');
+            if (nidoColor) d.classList.add('nido', 'nido-verde');
+          } else if (r > 8 && c > 8) {
+            d.classList.add('base-celda', (r >= 10 && r <= 13 && c >= 10 && c <= 13) ? 'base-blanca' : 'amarillo-bg');
+            if (nidoColor) d.classList.add('nido', 'nido-amarillo');
+          } else if (r > 8 && c < 6) {
+            d.classList.add('base-celda', (r >= 10 && r <= 13 && c >= 1 && c <= 4) ? 'base-blanca' : 'azul-bg');
+            if (nidoColor) d.classList.add('nido', 'nido-azul');
+          } else if (r >= 6 && r <= 8 && c >= 6 && c <= 8) {
+            d.classList.add('meta');
+          } else if (r === 7 && c >= 1 && c <= 5) {
+            d.classList.add('rojo-bg');
+          } else if (c === 7 && r >= 1 && r <= 5) {
+            d.classList.add('verde-bg');
+          } else if (r === 7 && c >= 9 && c <= 13) {
+            d.classList.add('amarillo-bg');
+          } else if (c === 7 && r >= 9 && r <= 13) {
+            d.classList.add('azul-bg');
+          }
+          t.appendChild(d);
+}
+}
+document.getElementById('c-6-1').classList.add('rojo-bg', 'salida-rojo');
+document.getElementById('c-1-8').classList.add('verde-bg', 'salida-verde');
+document.getElementById('c-8-13').classList.add('amarillo-bg', 'salida-amarillo');
+document.getElementById('c-13-6').classList.add('azul-bg', 'salida-azul');
+CAMINO.forEach(([r, c], idx) => {
+if (SEGURAS.has(idx)) document.getElementById('c-' + r + '-' + c).classList.add('segura');
+});
+}
+function coordsFicha(color, progreso, idx) {
+if (progreso === -1) return BASE_POS[color][idx];
+if (progreso <= 50) return CAMINO[(OFFSET[color] + progreso) % 52];
+return RECTA_FINAL[color][progreso - 51];
+}
+function renderizar() {
+crearTablero();
+document.getElementById('lbl-codigo').textContent = estado.codigo;
+document.getElementById('msg-estado').textContent = estado.mensaje;
+const dadoEl = document.getElementById('lbl-dado');
+dadoEl.textContent = estado.dado ? (CARAS_DADO[estado.dado] || estado.dado) : '🎲';
+if (estado.dado && estado.dado !== ultimoDado) {
+dadoEl.classList.remove('girar');
+void dadoEl.offsetWidth;
+dadoEl.classList.add('girar');
+}
+ultimoDado = estado.dado;
+const coloresHex = { rojo: '#ef4444', verde: '#22c55e', amarillo: '#eab308', azul: '#3b82f6' };
+document.getElementById('lista-jugadores').innerHTML = estado.jugadores.map((j, i) =>
+'<span class="pill" style="background:' + coloresHex[j.color] + ';outline:' + (estado.iniciada && estado.turnoIdx===i ? '3px solid #fff' : 'none') + '">' + (j.conectado === false ? '⏳ ' : '') + j.nombre + '</span>'
+).join('');
+const esAnfitrion = estado.jugadores[0] && estado.jugadores[0].id === miId;
+document.getElementById('btn-iniciar').classList.toggle('oculto', estado.iniciada || !esAnfitrion || estado.jugadores.length < 2);
+document.getElementById('panel-dado').classList.toggle('oculto', !estado.iniciada || !!estado.ganador);
+const actual = estado.jugadores[estado.turnoIdx];
+const esMiTurno = estado.iniciada && actual && actual.id === miId;
+document.getElementById('btn-dado').disabled = !esMiTurno || estado.esperandoMovimiento;
+estado.jugadores.forEach((j) => {
+j.fichas.forEach((prog, fIdx) => {
+const [r, c] = coordsFicha(j.color, prog, fIdx);
+const celda = document.getElementById('c-' + r + '-' + c);
+if (!celda) return;
+const f = document.createElement('div');
+f.className = 'ficha f-' + j.color;
+const esMia = (j.id === miId); const puedeMover = esMia && esMiTurno && estado.esperandoMovimiento === true && ((prog === -1 && estado.dado === 6) || (prog >= 0 && prog < 56 && (prog + estado.dado) <= 56));
+if (puedeMover) {
+f.classList.add('movible');
+f.onclick = () => socket.emit('mover_ficha', { fichaIdx: fIdx });
+}
+celda.appendChild(f);
+});
+});
+}
+function obtenerJugadorId() {
+      var id = localStorage.getItem('india_jugador_id');
+      if (!id) {
+        id = 'j_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('india_jugador_id', id);
+      }
+      return id;
+    }
+
+    function lanzarDado() { socket.emit('tirar_dado'); }
+    function crearSala() {
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('india_nombre', nombre);
+      socket.emit('crear_sala', { nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function unirseSala() {
+      var codigo = document.getElementById('inp-codigo').value;
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('india_nombre', nombre);
+      socket.emit('unirse_sala', { codigo: codigo, nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+function compartirWA() {
+var url = location.origin + "/ludo.html?sala=" + estado.codigo;
+var mensaje = "Juguemos India (Ludo) online! Entra aqui: " + url;
+window.open("https://" + "wa.me/?text=" + encodeURIComponent(mensaje), "_blank");
+}
+socket.on('connect', () => {
+var salaActiva = localStorage.getItem('india_sala_activa');
+if (salaActiva) {
+socket.emit('unirse_sala', {
+codigo: salaActiva,
+nombre: localStorage.getItem('india_nombre') || '',
+jugadorId: obtenerJugadorId()
+});
+}
+});
+document.addEventListener('visibilitychange', () => {
+if (document.visibilityState === 'visible' && !socket.connected) {
+socket.connect();
+}
+});
+socket.on('unido_sala', (data) => {
+miId = data.miId;
+estado = data.estado;
+localStorage.setItem('india_sala_activa', data.codigo);
+document.getElementById('vista-inicio').classList.add('oculto');
+document.getElementById('vista-sala').classList.remove('oculto');
+renderizar();
+});
+socket.on('actualizar_estado', (nuevo) => { estado = nuevo; renderizar(); });
+socket.on('error_sala', (msg) => {
+localStorage.removeItem('india_sala_activa');
+alert(msg);
+});
+
+
+
+  </script>
+</body>
+</html>

@@ -2,9 +2,13 @@ services:
   juegos-backend:
     build: ./backend
     container_name: juegos_backend
+    command: node --watch server.js
     restart: unless-stopped
     ports:
       - "3002:3002"
+    volumes:
+      - ./backend:/usr/src/app
+      - /usr/src/app/node_modules
 
   juegos-frontend:
     image: nginx:alpine

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>X y 0 Online (Tres en Raya)</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top, #1e293b, #090d16); color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 12px; }
+    .nav-juegos { display: flex; gap: 8px; margin-bottom: 10px; background: #0f172a; padding: 6px; border-radius: 12px; border: 1px solid #334155; }
+    .nav-juegos a { text-decoration: none; color: #94a3b8; font-weight: 700; padding: 6px 14px; border-radius: 8px; font-size: 0.9rem; }
+    .nav-juegos a.activo { background: #3b82f6; color: #fff; }
+    h1 { margin: 4px 0 12px; font-size: 1.5rem; }
+    .card { background: rgba(30, 41, 59, 0.92); border: 1px solid #334155; border-radius: 18px; padding: 14px; overflow: hidden; width: 100%; max-width: 400px; margin: 0 auto; box-shadow: 0 15px 35px rgba(0,0,0,0.6); display: flex; flex-direction: column; align-items: center; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
+    button { width: 100%; padding: 12px; border-radius: 10px; border: none; font-weight: 700; font-size: 1rem; cursor: pointer; margin-bottom: 8px; transition: transform 0.1s; }
+    button:active { transform: scale(0.97); }
+    .btn-prim { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+    .btn-sec { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; }
+    .btn-wa { background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+    .barra-info { width: 100%; display: flex; justify-content: space-between; align-items: center; background: #0f172a; border: 1px solid #334155; padding: 10px 12px; border-radius: 12px; margin-bottom: 10px; }
+    .marcador { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; text-align: center; }
+    .caja-pts { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 8px 4px; }
+    .caja-pts span { display: block; font-size: 0.75rem; color: #94a3b8; }
+    .caja-pts strong { font-size: 1.3rem; }
+    .grid-xo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 0; background: transparent; padding: 0; width: min(74vw, 260px); height: min(74vw, 260px); margin: 14px auto; }
+    .casilla { background: transparent; border: none; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: clamp(2.4rem, 11vw, 3.2rem); line-height: 1; font-weight: 900; cursor: pointer; user-select: none; overflow: hidden; transition: transform 0.12s, background 0.2s; }
+    .casilla:not(:nth-child(3n)) { border-right: 5px solid #94a3b8; }
+    .casilla:nth-child(-n+6) { border-bottom: 5px solid #94a3b8; }
+    .ganadora { background: rgba(16, 185, 129, 0.18); border-radius: 12px; animation: latido 0.8s infinite; }
+    @keyframes latido { 0%,100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+    .oculto { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="nav-juegos">
+    <a href="/">🏠 Menú Principal</a><a href="/ludo.html">🎲 India (Ludo)</a>
+    <a href="/xo.html" class="activo">❌⭕ X y 0</a>
+  </div>
+  <h1>❌⭕ X y 0 Online</h1>
+
+  <div id="vista-inicio" class="card">
+    <input id="inp-nombre" placeholder="Tu nombre o apodo" maxlength="16" />
+    <button class="btn-prim" onclick="crearSala()">Crear Sala Nueva</button>
+    <hr style="width:100%;border:none;border-top:1px solid #334155;margin:12px 0;">
+    <input id="inp-codigo" placeholder="Código de sala (ej. A4K9)" maxlength="4" style="text-transform:uppercase;" />
+    <button class="btn-sec" onclick="unirseSala()">Unirse a Sala</button>
+  </div>
+
+  <div id="vista-sala" class="card oculto">
+    <div class="barra-info">
+      <div>Sala: <strong id="lbl-codigo" style="font-size:1.2rem;color:#38bdf8;letter-spacing:1px;"></strong></div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-wa" style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;" onclick="compartirWA()">📲 Invitar</button>
+        <button style="width:auto;padding:7px 12px;margin:0;font-size:0.85rem;background:#ef4444;color:#fff;" onclick="salirSala()">🚪 Salir</button>
+      </div>
+    </div>
+
+    <div class="marcador">
+      <div class="caja-pts"><span id="lbl-jug-x">Jugador X</span><strong id="pts-x" style="color:#f43f5e;">0</strong></div>
+      <div class="caja-pts"><span>Empates</span><strong id="pts-e" style="color:#94a3b8;">0</strong></div>
+      <div class="caja-pts"><span id="lbl-jug-o">Jugador O</span><strong id="pts-o" style="color:#38bdf8;">0</strong></div>
+    </div>
+
+    <div id="msg-estado" style="text-align:center;font-weight:600;color:#fbbf24;margin:4px 0;min-height:22px;"></div>
+    <div id="tablero-xo" class="grid-xo"></div>
+    <button id="btn-revancha" class="btn-prim oculto" style="margin-top:8px;" onclick="socket.emit('xo_nueva_ronda')">🔄 Siguiente Ronda</button>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let miId = null;
+    let estado = null;
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('sala')) document.getElementById('inp-codigo').value = params.get('sala').toUpperCase();
+
+    function obtenerJugadorId() {
+      var id = localStorage.getItem('xo_jugador_id');
+      if (!id) {
+        id = 'xo_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        localStorage.setItem('xo_jugador_id', id);
+      }
+      return id;
+    }
+
+    function renderizar() {
+      document.getElementById('lbl-codigo').textContent = estado.codigo;
+      document.getElementById('msg-estado').textContent = estado.mensaje;
+      document.getElementById('pts-x').textContent = estado.marcador.X;
+      document.getElementById('pts-o').textContent = estado.marcador.O;
+      document.getElementById('pts-e').textContent = estado.marcador.empates;
+
+      const jX = estado.jugadores.find(j => j.simbolo === 'X');
+      const jO = estado.jugadores.find(j => j.simbolo === 'O');
+      document.getElementById('lbl-jug-x').textContent = jX ? ((jX.conectado === false ? '⏳ ' : '') + jX.nombre + ' (X)') : 'Esperando X...';
+      document.getElementById('lbl-jug-o').textContent = jO ? ((jO.conectado === false ? '⏳ ' : '') + jO.nombre + ' (O)') : 'Esperando O...';
+
+      document.getElementById('btn-revancha').classList.toggle('oculto', !estado.ganador || estado.jugadores.length < 2);
+
+      const grid = document.getElementById('tablero-xo');
+      grid.innerHTML = '';
+      estado.tablero.forEach((val, i) => {
+        const c = document.createElement('div');
+        c.className = 'casilla';
+        if (val) {
+          c.textContent = val;
+          c.classList.add('simb-' + val);
+        }
+        if (estado.lineaGanadora && estado.lineaGanadora.includes(i)) {
+          c.classList.add('ganadora');
+        }
+        c.onclick = () => socket.emit('xo_jugar_casilla', { idx: i });
+        grid.appendChild(c);
+      });
+    }
+
+    function crearSala() {
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('xo_nombre', nombre);
+      socket.emit('xo_crear_sala', { nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function unirseSala() {
+      var codigo = document.getElementById('inp-codigo').value;
+      var nombre = document.getElementById('inp-nombre').value;
+      localStorage.setItem('xo_nombre', nombre);
+      socket.emit('xo_unirse_sala', { codigo: codigo, nombre: nombre, jugadorId: obtenerJugadorId() });
+    }
+    function salirSala() {
+      localStorage.removeItem('xo_sala_activa');
+      location.href = location.pathname;
+    }
+    function compartirWA() {
+      var url = location.origin + "/xo.html?sala=" + estado.codigo;
+      var mensaje = "Juguemos X y 0 online! Entra aqui: " + url;
+      window.open("https://" + "wa.me/?text=" + encodeURIComponent(mensaje), "_blank");
+    }
+
+    socket.on('connect', () => {
+      var salaActiva = localStorage.getItem('xo_sala_activa');
+      if (salaActiva) {
+        socket.emit('xo_unirse_sala', {
+          codigo: salaActiva,
+          nombre: localStorage.getItem('xo_nombre') || '',
+          jugadorId: obtenerJugadorId()
+        });
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !socket.connected) socket.connect();
+    });
+
+    socket.on('xo_unido_sala', (data) => {
+      miId = data.miId;
+      estado = data.estado;
+      localStorage.setItem('xo_sala_activa', data.codigo);
+      document.getElementById('vista-inicio').classList.add('oculto');
+      document.getElementById('vista-sala').classList.remove('oculto');
+      renderizar();
+    });
+    socket.on('xo_actualizar_estado', (nuevo) => { estado = nuevo; renderizar(); });
+    socket.on('xo_error_sala', (msg) => {
+      localStorage.removeItem('xo_sala_activa');
+      alert(msg);
+    });
+  </script>
+</body>
+</html>
