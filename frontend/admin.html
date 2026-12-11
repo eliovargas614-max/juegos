@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin · Juegos Online 507</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f8fafc; padding: 16px; display: flex; flex-direction: column; align-items: center; }
+    .container { width: 100%; max-width: 760px; }
+    h1 { margin: 0 0 14px; font-size: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #475569; background: #0f172a; color: #fff; font-size: 1rem; margin-bottom: 10px; outline: none; }
+    button { padding: 10px 16px; border-radius: 10px; border: none; font-weight: 700; cursor: pointer; background: #3b82f6; color: #fff; }
+    .btn-danger { background: #ef4444; padding: 6px 10px; font-size: 0.8rem; }
+    .grid-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat-box { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 12px; text-align: center; }
+    .stat-box span { display: block; font-size: 0.78rem; color: #94a3b8; margin-bottom: 4px; }
+    .stat-box strong { font-size: 1.5rem; color: #38bdf8; }
+    .sala-item { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 99px; font-size: 0.72rem; font-weight: 700; background: #1e293b; color: #10b981; border: 1px solid #334155; margin-right: 6px; }
+    .jug-pill { display: inline-block; font-size: 0.8rem; background: #1e293b; padding: 2px 8px; border-radius: 6px; margin: 4px 4px 0 0; }
+    .oculto { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1><span>🛡️ Panel Admin</span><a href="/" style="font-size:0.85rem;color:#38bdf8;text-decoration:none;">← Volver</a></h1>
+
+    <div id="vista-login" class="card" style="max-width:380px;margin:40px auto;">
+      <input type="password" id="inp-clave" placeholder="Clave de administrador" />
+      <button style="width:100%;" onclick="entrar()">Entrar al Panel</button>
+      <div id="err-login" style="color:#ef4444;font-size:0.85rem;margin-top:8px;text-align:center;"></div>
+    </div>
+
+    <div id="vista-panel" class="oculto">
+      <div class="grid-stats" id="resumen-stats"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong>Salas Activas en Vivo</strong>
+          <button onclick="pedirDatos()" style="padding:6px 12px;font-size:0.8rem;">🔄 Actualizar</button>
+        </div>
+        <div id="lista-salas"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let claveGuardada = sessionStorage.getItem('admin_clave') || '';
+
+    if (claveGuardada) {
+      socket.emit('admin_datos', { clave: claveGuardada });
+    }
+
+    function entrar() {
+      claveGuardada = document.getElementById('inp-clave').value;
+      socket.emit('admin_datos', { clave: claveGuardada });
+    }
+
+    function pedirDatos() {
+      socket.emit('admin_datos', { clave: claveGuardada });
+    }
+
+    function cerrarSala(juego, codigo) {
+      if (!confirm('¿Cerrar la sala ' + codigo + '?')) return;
+      socket.emit('admin_cerrar_sala', { clave: claveGuardada, juego, codigo });
+    }
+
+    socket.on('admin_error', (msg) => {
+      sessionStorage.removeItem('admin_clave');
+      document.getElementById('err-login').textContent = msg;
+    });
+
+    socket.on('admin_respuesta', (data) => {
+      sessionStorage.setItem('admin_clave', claveGuardada);
+      document.getElementById('vista-login').classList.add('oculto');
+      document.getElementById('vista-panel').classList.remove('oculto');
+
+      document.getElementById('resumen-stats').innerHTML = `
+        <div class="stat-box"><span>Conectados Total</span><strong style="color:#10b981;">${data.socketsConectados}</strong></div>
+        <div class="stat-box"><span>En Partida/Sala</span><strong>${data.totalJugadoresEnSalas}</strong></div>
+        <div class="stat-box"><span>Salas Activas</span><strong>${data.salas.length}</strong></div>
+        <div class="stat-box"><span>India (Ludo)</span><strong>${data.porJuego.ludo}</strong></div>
+        <div class="stat-box"><span>X y 0</span><strong>${data.porJuego.xo}</strong></div>
+        <div class="stat-box"><span>Conecta 4</span><strong>${data.porJuego.c4}</strong></div>
+        <div class="stat-box"><span>PPT</span><strong>${data.porJuego.ppt}</strong></div>
+        <div class="stat-box"><span>21 Blackjack</span><strong>${data.porJuego.bj}</strong></div>
+      `;
+
+      const cont = document.getElementById('lista-salas');
+      if (data.salas.length === 0) {
+        cont.innerHTML = '<p style="color:#94a3b8;text-align:center;">No hay salas activas en este momento.</p>';
+        return;
+      }
+
+      cont.innerHTML = data.salas.map(s => `
+        <div class="sala-item">
+          <div>
+            <div><span class="badge">${s.juegoNombre}</span><strong>Sala ${s.codigo}</strong> · <small style="color:#fbbf24;">${s.estado}</small></div>
+            <div>${s.jugadores.map(j => `<span class="jug-pill">${j.conectado ? '🟢' : '🔴'} ${j.nombre}</span>`).join('')}</div>
+          </div>
+          <button class="btn-danger" onclick="cerrarSala('${s.juegoKey}', '${s.codigo}')">Cerrar</button>
+        </div>
+      `).join('');
+    });
+
+    setInterval(() => {
+      if (!document.getElementById('vista-panel').classList.contains('oculto')) pedirDatos();
+    }, 4000);
+  </script>
+</body>
+</html>

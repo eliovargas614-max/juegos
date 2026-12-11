@@ -415,4 +415,649 @@ io.on('connection', (socket) => {
   });
 });
 
+// --- MOTOR MULTIJUGADOR CONECTA 4 ---
+const salasC4 = {};
+
+function genCodigoC4() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 4; i++) c += letras[Math.floor(Math.random() * letras.length)];
+  return salasC4[c] ? genCodigoC4() : c;
+}
+
+function evaluarC4(tab) {
+  const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+  for (let r = 0; r < 6; r++) {
+    for (let c = 0; c < 7; c++) {
+      const ficha = tab[r][c];
+      if (!ficha) continue;
+      for (const [dr, dc] of dirs) {
+        const linea = [[r, c]];
+        for (let k = 1; k < 4; k++) {
+          const nr = r + dr * k;
+          const nc = c + dc * k;
+          if (nr >= 0 && nr < 6 && nc >= 0 && nc < 7 && tab[nr][nc] === ficha) {
+            linea.push([nr, nc]);
+          } else break;
+        }
+        if (linea.length === 4) return { ganador: ficha, linea };
+      }
+    }
+  }
+  if (tab[0].every(celda => celda !== null)) return { ganador: 'empate', linea: [] };
+  return null;
+}
+
+function estadoPublicoC4(s) {
+  return {
+    codigo: s.codigo,
+    tablero: s.tablero,
+    turno: s.turno,
+    ganador: s.ganador,
+    lineaGanadora: s.lineaGanadora,
+    marcador: s.marcador,
+    mensaje: s.mensaje,
+    jugadores: s.jugadores.map(j => ({
+      id: j.jugadorId,
+      nombre: j.nombre,
+      color: j.color,
+      conectado: j.conectado
+    }))
+  };
+}
+
+io.on('connection', (socket) => {
+  socket.on('c4_crear_sala', ({ nombre, jugadorId }) => {
+    const codigo = genCodigoC4();
+    const jId = jugadorId || socket.id;
+    salasC4[codigo] = {
+      codigo,
+      tablero: Array.from({ length: 6 }, () => Array(7).fill(null)),
+      turno: 'rojo',
+      iniciaRonda: 'rojo',
+      ganador: null,
+      lineaGanadora: [],
+      marcador: { rojo: 0, amarillo: 0, empates: 0 },
+      mensaje: 'Esperando al rival (Amarillo)...',
+      jugadores: [{
+        jugadorId: jId,
+        socketId: socket.id,
+        nombre: (nombre || 'Jugador Rojo').trim().slice(0, 16),
+        color: 'rojo',
+        conectado: true,
+        timerSalida: null
+      }]
+    };
+    socket.join('c4_' + codigo);
+    socket.salaC4 = codigo;
+    socket.jugadorIdC4 = jId;
+    socket.emit('c4_unido_sala', { codigo, miId: jId, estado: estadoPublicoC4(salasC4[codigo]) });
+  });
+
+  socket.on('c4_unirse_sala', ({ codigo, nombre, jugadorId }) => {
+    const cod = (codigo || '').trim().toUpperCase();
+    const s = salasC4[cod];
+    if (!s) return socket.emit('c4_error_sala', 'La sala no existe o ya terminó.');
+
+    const existente = jugadorId ? s.jugadores.find(j => j.jugadorId === jugadorId) : null;
+    if (existente) {
+      if (existente.timerSalida) clearTimeout(existente.timerSalida);
+      existente.socketId = socket.id;
+      existente.conectado = true;
+      socket.join('c4_' + cod);
+      socket.salaC4 = cod;
+      socket.jugadorIdC4 = existente.jugadorId;
+      socket.emit('c4_unido_sala', { codigo: cod, miId: existente.jugadorId, estado: estadoPublicoC4(s) });
+      io.to('c4_' + cod).emit('c4_actualizar_estado', estadoPublicoC4(s));
+      return;
+    }
+
+    if (s.jugadores.length >= 2) return socket.emit('c4_error_sala', 'La sala ya está llena (2 jugadores).');
+
+    const jId = jugadorId || socket.id;
+    const jugAm = {
+      jugadorId: jId,
+      socketId: socket.id,
+      nombre: (nombre || 'Jugador Amarillo').trim().slice(0, 16),
+      color: 'amarillo',
+      conectado: true,
+      timerSalida: null
+    };
+    s.jugadores.push(jugAm);
+    s.mensaje = '¡Listos! Turno de ' + s.jugadores[0].nombre + ' (Rojo)';
+    socket.join('c4_' + cod);
+    socket.salaC4 = cod;
+    socket.jugadorIdC4 = jId;
+    socket.emit('c4_unido_sala', { codigo: cod, miId: jId, estado: estadoPublicoC4(s) });
+    io.to('c4_' + cod).emit('c4_actualizar_estado', estadoPublicoC4(s));
+  });
+
+  socket.on('c4_soltar_ficha', ({ col }) => {
+    const s = salasC4[socket.salaC4];
+    if (!s || s.ganador || s.jugadores.length < 2) return;
+    if (col < 0 || col > 6) return;
+
+    const jug = s.jugadores.find(j => j.jugadorId === socket.jugadorIdC4);
+    if (!jug || jug.color !== s.turno) return;
+
+    let filaLibre = -1;
+    for (let r = 5; r >= 0; r--) {
+      if (s.tablero[r][col] === null) {
+        filaLibre = r;
+        break;
+      }
+    }
+    if (filaLibre === -1) return;
+
+    s.tablero[filaLibre][col] = jug.color;
+    const res = evaluarC4(s.tablero);
+
+    if (res) {
+      s.ganador = res.ganador;
+      s.lineaGanadora = res.linea;
+      if (res.ganador === 'empate') {
+        s.marcador.empates++;
+        s.mensaje = '🤝 ¡Tablero lleno! Empate.';
+      } else {
+        s.marcador[res.ganador]++;
+        s.mensaje = '🏆 ¡' + jug.nombre + ' conectó 4 y ganó la ronda!';
+      }
+    } else {
+      s.turno = s.turno === 'rojo' ? 'amarillo' : 'rojo';
+      const sig = s.jugadores.find(j => j.color === s.turno);
+      const colorTxt = s.turno === 'rojo' ? 'Rojo' : 'Amarillo';
+      s.mensaje = 'Turno de ' + (sig ? sig.nombre : colorTxt) + ' (' + colorTxt + ')';
+    }
+    io.to('c4_' + s.codigo).emit('c4_actualizar_estado', estadoPublicoC4(s));
+  });
+
+  socket.on('c4_nueva_ronda', () => {
+    const s = salasC4[socket.salaC4];
+    if (!s || s.jugadores.length < 2) return;
+    s.tablero = Array.from({ length: 6 }, () => Array(7).fill(null));
+    s.ganador = null;
+    s.lineaGanadora = [];
+    s.iniciaRonda = s.iniciaRonda === 'rojo' ? 'amarillo' : 'rojo';
+    s.turno = s.iniciaRonda;
+    const sig = s.jugadores.find(j => j.color === s.turno);
+    const colorTxt = s.turno === 'rojo' ? 'Rojo' : 'Amarillo';
+    s.mensaje = 'Nueva ronda: empieza ' + (sig ? sig.nombre : colorTxt) + ' (' + colorTxt + ')';
+    io.to('c4_' + s.codigo).emit('c4_actualizar_estado', estadoPublicoC4(s));
+  });
+
+  socket.on('disconnect', () => {
+    const cod = socket.salaC4;
+    const jId = socket.jugadorIdC4;
+    if (!cod || !salasC4[cod]) return;
+    const s = salasC4[cod];
+    const jug = s.jugadores.find(j => j.jugadorId === jId);
+    if (!jug || jug.socketId !== socket.id) return;
+    jug.conectado = false;
+    io.to('c4_' + cod).emit('c4_actualizar_estado', estadoPublicoC4(s));
+    jug.timerSalida = setTimeout(() => {
+      if (!salasC4[cod]) return;
+      s.jugadores = s.jugadores.filter(j => j.jugadorId !== jId);
+      if (s.jugadores.length === 0) delete salasC4[cod];
+      else {
+        s.mensaje = jug.nombre + ' salió de la sala.';
+        io.to('c4_' + cod).emit('c4_actualizar_estado', estadoPublicoC4(s));
+      }
+    }, 180000);
+  });
+});
+
+// --- MOTOR MULTIJUGADOR PIEDRA, PAPEL O TIJERA ---
+const salasPPT = {};
+
+function genCodigoPPT() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 4; i++) c += letras[Math.floor(Math.random() * letras.length)];
+  return salasPPT[c] ? genCodigoPPT() : c;
+}
+
+function resolverPPT(j1, j2) {
+  if (j1.jugada === j2.jugada) return 'empate';
+  const gana = { piedra: 'tijera', papel: 'piedra', tijera: 'papel' };
+  return gana[j1.jugada] === j2.jugada ? j1.jugadorId : j2.jugadorId;
+}
+
+function estadoPublicoPPT(s) {
+  const reveladas = Boolean(s.resultado);
+  return {
+    codigo: s.codigo,
+    resultado: s.resultado,
+    mensaje: s.mensaje,
+    jugadores: s.jugadores.map(j => ({
+      id: j.jugadorId,
+      nombre: j.nombre,
+      puntos: j.puntos,
+      listo: Boolean(j.jugada),
+      jugada: reveladas ? j.jugada : null,
+      conectado: j.conectado
+    }))
+  };
+}
+
+io.on('connection', (socket) => {
+  socket.on('ppt_crear_sala', ({ nombre, jugadorId }) => {
+    const codigo = genCodigoPPT();
+    const jId = jugadorId || socket.id;
+    salasPPT[codigo] = {
+      codigo,
+      resultado: null,
+      mensaje: 'Esperando al rival...',
+      jugadores: [{
+        jugadorId: jId,
+        socketId: socket.id,
+        nombre: (nombre || 'Jugador 1').trim().slice(0, 16),
+        puntos: 0,
+        jugada: null,
+        conectado: true,
+        timerSalida: null
+      }]
+    };
+    socket.join('ppt_' + codigo);
+    socket.salaPPT = codigo;
+    socket.jugadorIdPPT = jId;
+    socket.emit('ppt_unido_sala', { codigo, miId: jId, estado: estadoPublicoPPT(salasPPT[codigo]) });
+  });
+
+  socket.on('ppt_unirse_sala', ({ codigo, nombre, jugadorId }) => {
+    const cod = (codigo || '').trim().toUpperCase();
+    const s = salasPPT[cod];
+    if (!s) return socket.emit('ppt_error_sala', 'La sala no existe o ya terminó.');
+
+    const existente = jugadorId ? s.jugadores.find(j => j.jugadorId === jugadorId) : null;
+    if (existente) {
+      if (existente.timerSalida) clearTimeout(existente.timerSalida);
+      existente.socketId = socket.id;
+      existente.conectado = true;
+      socket.join('ppt_' + cod);
+      socket.salaPPT = cod;
+      socket.jugadorIdPPT = existente.jugadorId;
+      socket.emit('ppt_unido_sala', { codigo: cod, miId: existente.jugadorId, estado: estadoPublicoPPT(s) });
+      io.to('ppt_' + cod).emit('ppt_actualizar_estado', estadoPublicoPPT(s));
+      return;
+    }
+
+    if (s.jugadores.length >= 2) return socket.emit('ppt_error_sala', 'La sala ya está llena (2 jugadores).');
+
+    const jId = jugadorId || socket.id;
+    s.jugadores.push({
+      jugadorId: jId,
+      socketId: socket.id,
+      nombre: (nombre || 'Jugador 2').trim().slice(0, 16),
+      puntos: 0,
+      jugada: null,
+      conectado: true,
+      timerSalida: null
+    });
+    s.mensaje = '¡Elijan su jugada en secreto!';
+    socket.join('ppt_' + cod);
+    socket.salaPPT = cod;
+    socket.jugadorIdPPT = jId;
+    socket.emit('ppt_unido_sala', { codigo: cod, miId: jId, estado: estadoPublicoPPT(s) });
+    io.to('ppt_' + cod).emit('ppt_actualizar_estado', estadoPublicoPPT(s));
+  });
+
+  socket.on('ppt_elegir', ({ jugada }) => {
+    const s = salasPPT[socket.salaPPT];
+    if (!s || s.resultado || s.jugadores.length < 2) return;
+    if (!['piedra', 'papel', 'tijera'].includes(jugada)) return;
+
+    const jug = s.jugadores.find(j => j.jugadorId === socket.jugadorIdPPT);
+    if (!jug || jug.jugada) return;
+
+    jug.jugada = jugada;
+    const [j1, j2] = s.jugadores;
+
+    if (j1.jugada && j2.jugada) {
+      const ganadorId = resolverPPT(j1, j2);
+      s.resultado = ganadorId;
+      if (ganadorId === 'empate') {
+        s.mensaje = '🤝 ¡Empate! Ambos eligieron ' + j1.jugada + '.';
+      } else {
+        const ganador = s.jugadores.find(j => j.jugadorId === ganadorId);
+        ganador.puntos++;
+        s.mensaje = '🏆 ¡' + ganador.nombre + ' gana la ronda!';
+      }
+    } else {
+      s.mensaje = jug.nombre + ' ya eligió. Esperando al rival...';
+    }
+    io.to('ppt_' + s.codigo).emit('ppt_actualizar_estado', estadoPublicoPPT(s));
+  });
+
+  socket.on('ppt_nueva_ronda', () => {
+    const s = salasPPT[socket.salaPPT];
+    if (!s || s.jugadores.length < 2) return;
+    s.resultado = null;
+    s.jugadores.forEach(j => { j.jugada = null; });
+    s.mensaje = 'Nueva ronda: ¡elijan su jugada!';
+    io.to('ppt_' + s.codigo).emit('ppt_actualizar_estado', estadoPublicoPPT(s));
+  });
+
+  socket.on('disconnect', () => {
+    const cod = socket.salaPPT;
+    const jId = socket.jugadorIdPPT;
+    if (!cod || !salasPPT[cod]) return;
+    const s = salasPPT[cod];
+    const jug = s.jugadores.find(j => j.jugadorId === jId);
+    if (!jug || jug.socketId !== socket.id) return;
+    jug.conectado = false;
+    io.to('ppt_' + cod).emit('ppt_actualizar_estado', estadoPublicoPPT(s));
+    jug.timerSalida = setTimeout(() => {
+      if (!salasPPT[cod]) return;
+      s.jugadores = s.jugadores.filter(j => j.jugadorId !== jId);
+      if (s.jugadores.length === 0) delete salasPPT[cod];
+      else {
+        s.mensaje = jug.nombre + ' salió de la sala.';
+        io.to('ppt_' + cod).emit('ppt_actualizar_estado', estadoPublicoPPT(s));
+      }
+    }, 180000);
+  });
+});
+
+// --- MOTOR MULTIJUGADOR 21 (BLACKJACK ENTRE AMIGOS) ---
+const salasBJ = {};
+
+function genCodigoBJ() {
+  const letras = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for (let i = 0; i < 4; i++) c += letras[Math.floor(Math.random() * letras.length)];
+  return salasBJ[c] ? genCodigoBJ() : c;
+}
+
+function crearBaraja() {
+  const palos = ['♠', '♥', '♦', '♣'];
+  const valores = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const mazo = [];
+  for (const palo of palos) {
+    for (const valor of valores) mazo.push({ valor, palo });
+  }
+  for (let i = mazo.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [mazo[i], mazo[j]] = [mazo[j], mazo[i]];
+  }
+  return mazo;
+}
+
+function calcularPuntos(mano) {
+  let total = 0;
+  let ases = 0;
+  for (const c of mano) {
+    if (c.valor === 'A') { total += 11; ases++; }
+    else if (['K', 'Q', 'J'].includes(c.valor)) total += 10;
+    else total += parseInt(c.valor, 10);
+  }
+  while (total > 21 && ases > 0) {
+    total -= 10;
+    ases--;
+  }
+  return total;
+}
+
+function repartirRondaBJ(s) {
+  s.mazo = crearBaraja();
+  s.terminada = false;
+  s.turnoIdx = 0;
+  s.jugadores.forEach(j => {
+    j.mano = [s.mazo.pop(), s.mazo.pop()];
+    j.puntosMano = calcularPuntos(j.mano);
+    j.plantado = j.puntosMano === 21;
+    j.pasado = false;
+  });
+  avanzarTurnoBJ(s, true);
+}
+
+function avanzarTurnoBJ(s, esInicio = false) {
+  if (!esInicio) s.turnoIdx++;
+  while (s.turnoIdx < s.jugadores.length && (s.jugadores[s.turnoIdx].plantado || s.jugadores[s.turnoIdx].pasado)) {
+    s.turnoIdx++;
+  }
+  if (s.turnoIdx >= s.jugadores.length) {
+    s.terminada = true;
+    const validos = s.jugadores.filter(j => !j.pasado);
+    if (validos.length === 0) {
+      s.mensaje = '💥 ¡Todos se pasaron de 21! Nadie suma punto.';
+    } else {
+      const maxPts = Math.max(...validos.map(j => j.puntosMano));
+      const ganadores = validos.filter(j => j.puntosMano === maxPts);
+      ganadores.forEach(g => g.victorias++);
+      if (ganadores.length === 1) {
+        s.mensaje = '🏆 ¡' + ganadores[0].nombre + ' gana la ronda con ' + maxPts + ' puntos!';
+      } else {
+        s.mensaje = '🤝 ¡Empate con ' + maxPts + ' puntos entre ' + ganadores.map(g => g.nombre).join(' y ') + '!';
+      }
+    }
+  } else {
+    const act = s.jugadores[s.turnoIdx];
+    s.mensaje = 'Turno de ' + act.nombre + ' (' + act.puntosMano + ' pts)';
+  }
+}
+
+function estadoPublicoBJ(s, paraJugadorId) {
+  return {
+    codigo: s.codigo,
+    iniciada: s.iniciada,
+    terminada: s.terminada,
+    turnoId: s.iniciada && !s.terminada && s.jugadores[s.turnoIdx] ? s.jugadores[s.turnoIdx].jugadorId : null,
+    mensaje: s.mensaje,
+    jugadores: s.jugadores.map(j => {
+      const verTodo = s.terminada || j.jugadorId === paraJugadorId;
+      return {
+        id: j.jugadorId,
+        nombre: j.nombre,
+        victorias: j.victorias,
+        plantado: j.plantado,
+        pasado: j.pasado,
+        conectado: j.conectado,
+        puntosMano: verTodo ? j.puntosMano : null,
+        mano: verTodo ? j.mano : [j.mano[0], { valor: '?', palo: '?' }]
+      };
+    })
+  };
+}
+
+function emitirSalaBJ(s) {
+  s.jugadores.forEach(j => {
+    io.to(j.socketId).emit('bj_actualizar_estado', estadoPublicoBJ(s, j.jugadorId));
+  });
+}
+
+io.on('connection', (socket) => {
+  socket.on('bj_crear_sala', ({ nombre, jugadorId }) => {
+    const codigo = genCodigoBJ();
+    const jId = jugadorId || socket.id;
+    salasBJ[codigo] = {
+      codigo,
+      iniciada: false,
+      terminada: false,
+      turnoIdx: 0,
+      mazo: [],
+      mensaje: 'Esperando jugadores (2 a 6)...',
+      jugadores: [{
+        jugadorId: jId,
+        socketId: socket.id,
+        nombre: (nombre || 'Jugador 1').trim().slice(0, 16),
+        victorias: 0,
+        mano: [],
+        puntosMano: 0,
+        plantado: false,
+        pasado: false,
+        conectado: true,
+        timerSalida: null
+      }]
+    };
+    socket.join('bj_' + codigo);
+    socket.salaBJ = codigo;
+    socket.jugadorIdBJ = jId;
+    socket.emit('bj_unido_sala', { codigo, miId: jId, estado: estadoPublicoBJ(salasBJ[codigo], jId) });
+  });
+
+  socket.on('bj_unirse_sala', ({ codigo, nombre, jugadorId }) => {
+    const cod = (codigo || '').trim().toUpperCase();
+    const s = salasBJ[cod];
+    if (!s) return socket.emit('bj_error_sala', 'La sala no existe o ya terminó.');
+
+    const existente = jugadorId ? s.jugadores.find(j => j.jugadorId === jugadorId) : null;
+    if (existente) {
+      if (existente.timerSalida) clearTimeout(existente.timerSalida);
+      existente.socketId = socket.id;
+      existente.conectado = true;
+      socket.join('bj_' + cod);
+      socket.salaBJ = cod;
+      socket.jugadorIdBJ = existente.jugadorId;
+      socket.emit('bj_unido_sala', { codigo: cod, miId: existente.jugadorId, estado: estadoPublicoBJ(s, existente.jugadorId) });
+      emitirSalaBJ(s);
+      return;
+    }
+
+    if (s.iniciada) return socket.emit('bj_error_sala', 'La partida ya comenzó.');
+    if (s.jugadores.length >= 6) return socket.emit('bj_error_sala', 'Sala llena (máximo 6 jugadores).');
+
+    const jId = jugadorId || socket.id;
+    s.jugadores.push({
+      jugadorId: jId,
+      socketId: socket.id,
+      nombre: (nombre || ('Jugador ' + (s.jugadores.length + 1))).trim().slice(0, 16),
+      victorias: 0,
+      mano: [],
+      puntosMano: 0,
+      plantado: false,
+      pasado: false,
+      conectado: true,
+      timerSalida: null
+    });
+    s.mensaje = 'Listos para repartir (' + s.jugadores.length + ' jugadores).';
+    socket.join('bj_' + cod);
+    socket.salaBJ = cod;
+    socket.jugadorIdBJ = jId;
+    socket.emit('bj_unido_sala', { codigo: cod, miId: jId, estado: estadoPublicoBJ(s, jId) });
+    emitirSalaBJ(s);
+  });
+
+  socket.on('bj_iniciar', () => {
+    const s = salasBJ[socket.salaBJ];
+    if (!s || s.jugadores[0].jugadorId !== socket.jugadorIdBJ || s.jugadores.length < 2) return;
+    s.iniciada = true;
+    repartirRondaBJ(s);
+    emitirSalaBJ(s);
+  });
+
+  socket.on('bj_pedir', () => {
+    const s = salasBJ[socket.salaBJ];
+    if (!s || !s.iniciada || s.terminada) return;
+    const act = s.jugadores[s.turnoIdx];
+    if (!act || act.jugadorId !== socket.jugadorIdBJ) return;
+
+    act.mano.push(s.mazo.pop());
+    act.puntosMano = calcularPuntos(act.mano);
+
+    if (act.puntosMano > 21) {
+      act.pasado = true;
+      s.mensaje = '💥 ' + act.nombre + ' se pasó con ' + act.puntosMano + '!';
+      avanzarTurnoBJ(s, false);
+    } else if (act.puntosMano === 21) {
+      act.plantado = true;
+      avanzarTurnoBJ(s, false);
+    } else {
+      s.mensaje = act.nombre + ' pidió carta (' + act.puntosMano + ' pts).';
+    }
+    emitirSalaBJ(s);
+  });
+
+  socket.on('bj_plantarse', () => {
+    const s = salasBJ[socket.salaBJ];
+    if (!s || !s.iniciada || s.terminada) return;
+    const act = s.jugadores[s.turnoIdx];
+    if (!act || act.jugadorId !== socket.jugadorIdBJ) return;
+
+    act.plantado = true;
+    avanzarTurnoBJ(s, false);
+    emitirSalaBJ(s);
+  });
+
+  socket.on('bj_nueva_ronda', () => {
+    const s = salasBJ[socket.salaBJ];
+    if (!s || s.jugadores.length < 2) return;
+    repartirRondaBJ(s);
+    emitirSalaBJ(s);
+  });
+
+  socket.on('disconnect', () => {
+    const cod = socket.salaBJ;
+    const jId = socket.jugadorIdBJ;
+    if (!cod || !salasBJ[cod]) return;
+    const s = salasBJ[cod];
+    const jug = s.jugadores.find(j => j.jugadorId === jId);
+    if (!jug || jug.socketId !== socket.id) return;
+    jug.conectado = false;
+    emitirSalaBJ(s);
+    jug.timerSalida = setTimeout(() => {
+      if (!salasBJ[cod]) return;
+      s.jugadores = s.jugadores.filter(j => j.jugadorId !== jId);
+      if (s.jugadores.length === 0) delete salasBJ[cod];
+      else {
+        if (s.turnoIdx >= s.jugadores.length) s.turnoIdx = 0;
+        s.mensaje = jug.nombre + ' salió de la mesa.';
+        emitirSalaBJ(s);
+      }
+    }, 180000);
+  });
+
+  // --- PANEL DE ADMINISTRACION ---
+  const ADMIN_CLAVE = process.env.ADMIN_CLAVE || "Admin507!";
+
+  socket.on("admin_datos", ({ clave }) => {
+    if (clave !== ADMIN_CLAVE) return socket.emit("admin_error", "Clave incorrecta");
+
+    const mapas = [
+      { key: "ludo", nombre: "India (Ludo)", obj: salas },
+      { key: "xo", nombre: "X y 0", obj: salasXO },
+      { key: "c4", nombre: "Conecta 4", obj: salasC4 },
+      { key: "ppt", nombre: "Piedra Papel Tijera", obj: salasPPT },
+      { key: "bj", nombre: "21 Blackjack", obj: salasBJ }
+    ];
+
+    const listaSalas = [];
+    const porJuego = { ludo: 0, xo: 0, c4: 0, ppt: 0, bj: 0 };
+    let totalJugadoresEnSalas = 0;
+
+    mapas.forEach(m => {
+      Object.values(m.obj).forEach(s => {
+        const jugs = (s.jugadores || []).map(j => ({
+          nombre: j.nombre || "Jugador",
+          conectado: j.conectado !== false
+        }));
+        porJuego[m.key] += jugs.length;
+        totalJugadoresEnSalas += jugs.length;
+        listaSalas.push({
+          juegoKey: m.key,
+          juegoNombre: m.nombre,
+          codigo: s.codigo,
+          estado: s.ganador ? "Finalizada" : (s.iniciada ? "En curso" : "En espera"),
+          jugadores: jugs
+        });
+      });
+    });
+
+    socket.emit("admin_respuesta", {
+      socketsConectados: io.engine.clientsCount,
+      totalJugadoresEnSalas,
+      porJuego,
+      salas: listaSalas
+    });
+  });
+
+  socket.on("admin_cerrar_sala", ({ clave, juego, codigo }) => {
+    if (clave !== ADMIN_CLAVE) return;
+    const dic = { ludo: salas, xo: salasXO, c4: salasC4, ppt: salasPPT, bj: salasBJ }[juego];
+    if (dic && dic[codigo]) {
+      delete dic[codigo];
+      io.to(codigo).emit("error_sala", "La sala fue cerrada por el administrador.");
+    }
+  });
+});
+
 server.listen(3002, () => console.log('Servidor India (Ludo) con reconexion en puerto 3002'));
